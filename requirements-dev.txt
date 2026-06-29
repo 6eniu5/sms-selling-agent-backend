@@ -1,0 +1,7 @@
+# Dev + test tooling.
+pytest==8.3.4
+httpx==0.28.1
+ruff==0.8.6
+# For production migrations (run `alembic init alembic`, point env.py at
+# SQLModel.metadata, then set AUTO_CREATE_TABLES=false):
+alembic==1.14.0
