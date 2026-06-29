@@ -5,12 +5,14 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlmodel import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import get_settings
-from .db import init_db
+from .db import engine, init_db
 from .logging_config import configure_logging
-from .routers import health, notes
+from .routers import health
+from .seed import seed_demo_listing
 
 settings = get_settings()
 configure_logging()
@@ -20,6 +22,9 @@ configure_logging()
 async def lifespan(app: FastAPI):
     if settings.auto_create_tables:
         init_db()
+        # Dev convenience: make the demo auction available from a cold start.
+        with Session(engine) as session:
+            seed_demo_listing(session)
     yield
 
 
@@ -58,7 +63,6 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(health.router)
-    app.include_router(notes.router)
     return app
 
 

@@ -1,32 +1,96 @@
+"""Request/response shapes (the API contract), decoupled from the tables.
+
+Layer 1 ships the read + page envelopes for every entity. The inbound-SMS
+request shape and any seller-facing create shapes are added in later layers as
+the endpoints that need them appear.
+"""
+
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
+
+# --- Listing -------------------------------------------------------------------
 
 
-class NoteCreate(BaseModel):
-    """Request body for creating a Note. Validation lives at the boundary."""
-
-    title: str = Field(min_length=1, max_length=200)
-    body: str | None = Field(default=None, max_length=4000)
-
-
-class NoteRead(BaseModel):
-    """Response shape. Decoupled from the table model so the API contract can
-    evolve independently of storage."""
-
+class ListingRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     title: str
-    body: str | None
+    description: str | None
+    min_price: float
+    seller_info: str
+    status: str
+    starts_at: datetime
+    ends_at: datetime
     created_at: datetime
 
 
-class NotePage(BaseModel):
-    """Offset-paginated list envelope. For large/append-heavy tables, switch to
-    cursor-based pagination (keyset on created_at, id)."""
+class ListingPage(BaseModel):
+    items: list[ListingRead]
+    total: int
+    limit: int
+    offset: int
 
-    items: list[NoteRead]
+
+# --- Convo ---------------------------------------------------------------------
+
+
+class ConvoRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    listing_id: int
+    buyer_username: str
+    created_at: datetime
+
+
+class ConvoPage(BaseModel):
+    items: list[ConvoRead]
+    total: int
+    limit: int
+    offset: int
+
+
+# --- Offer ---------------------------------------------------------------------
+
+
+class OfferRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    convo_id: int
+    listing_id: int
+    buyer_username: str
+    amount: float
+    status: str
+    created_at: datetime
+
+
+class OfferPage(BaseModel):
+    items: list[OfferRead]
+    total: int
+    limit: int
+    offset: int
+
+
+# --- Message -------------------------------------------------------------------
+
+
+class MessageRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    convo_id: int
+    sender: str
+    content: str
+    kind: str | None
+    delivery_status: str
+    created_at: datetime
+
+
+class MessagePage(BaseModel):
+    items: list[MessageRead]
     total: int
     limit: int
     offset: int
