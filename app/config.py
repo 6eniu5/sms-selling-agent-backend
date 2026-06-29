@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,6 +25,15 @@ class Settings(BaseSettings):
     # Dev convenience: create tables from models on startup.
     # Set to false in production and use Alembic migrations instead.
     auto_create_tables: bool = True
+
+    # OpenAI key for the agent's LLM brain. The .env names it `KEY`; we also
+    # accept the conventional OPENAI_API_KEY. When empty/unset, the agent falls
+    # back to the deterministic rule-based brain (so the system still runs).
+    openai_api_key: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("KEY", "OPENAI_API_KEY"),
+    )
+    openai_model: str = "gpt-4o-mini"
 
     @field_validator("cors_origins", mode="before")
     @classmethod

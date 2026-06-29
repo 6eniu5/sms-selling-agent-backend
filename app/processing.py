@@ -45,6 +45,9 @@ def process_inbound(session: Session, brain: AgentBrain, job: SmsJob) -> Process
         raise ValueError(f"listing {job.listing_id} not found")
 
     convo = crud.get_or_create_convo(session, listing.id, job.buyer_username)
+
+    # Build context from PRIOR turns, then persist the current inbound message.
+    ctx = _build_context(session, listing, convo.id)
     inbound = crud.create_message(
         session,
         convo_id=convo.id,
@@ -53,7 +56,6 @@ def process_inbound(session: Session, brain: AgentBrain, job: SmsJob) -> Process
         delivery_status=DeliveryStatus.delivered.value,
     )
 
-    ctx = _build_context(session, listing, convo.id)
     decision = brain.evaluate(ctx, job.text)
     crud.set_message_kind(session, inbound, MessageKind(decision.kind))
 

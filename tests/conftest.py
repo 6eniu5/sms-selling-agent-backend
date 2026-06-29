@@ -4,6 +4,9 @@ import os
 
 os.environ["AUTO_CREATE_TABLES"] = "false"
 os.environ["DATABASE_URL"] = "sqlite://"
+# Force the deterministic brain in tests: never make a real OpenAI call, even if
+# a developer's .env has a KEY. LLM parsing/fallback is tested with a fake client.
+os.environ["KEY"] = ""
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
