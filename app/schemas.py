@@ -7,7 +7,32 @@ the endpoints that need them appear.
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+# --- Inbound SMS (the producer side of the queue) ------------------------------
+
+
+class InboundSmsRequest(BaseModel):
+    """An incoming SMS as the frontend simulator posts it. ``listing_id`` is
+    optional — with a single live auction it defaults to that listing.
+    ``client_message_id`` is the SMS provider's message id, used as the
+    idempotency key to drop duplicate deliveries."""
+
+    buyer_username: str = Field(min_length=1, max_length=100)
+    text: str = Field(min_length=1, max_length=4000)
+    listing_id: int | None = None
+    client_message_id: str | None = Field(default=None, max_length=200)
+
+
+class InboundSmsAccepted(BaseModel):
+    """202 response: the SMS was accepted onto the queue (or recognized as a
+    duplicate). The agent's reply lands asynchronously — poll the convo thread."""
+
+    accepted: bool
+    deduplicated: bool
+    listing_id: int
+    queue_depth: int
+
 
 # --- Listing -------------------------------------------------------------------
 

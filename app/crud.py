@@ -10,6 +10,7 @@ from sqlmodel import Session, select
 
 from .domain import (
     DeliveryStatus,
+    ListingStatus,
     MessageKind,
     can_transition_listing,
     can_transition_offer,
@@ -21,6 +22,16 @@ from .models import Convo, Listing, Message, Offer
 
 def get_listing(session: Session, listing_id: int) -> Listing | None:
     return session.get(Listing, listing_id)
+
+
+def get_default_listing(session: Session) -> Listing | None:
+    """The single 'receiver' for the POC: the most recent active listing. Lets an
+    inbound SMS omit listing_id when there's just one live auction."""
+    return session.exec(
+        select(Listing)
+        .where(Listing.status == ListingStatus.active.value)
+        .order_by(Listing.created_at.desc())
+    ).first()
 
 
 def list_listings(
@@ -67,13 +78,20 @@ def get_or_create_convo(
 
 
 def list_convos(
-    session: Session, listing_id: int | None = None, limit: int = 50, offset: int = 0
+    session: Session,
+    listing_id: int | None = None,
+    buyer_username: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
 ) -> tuple[list[Convo], int]:
     base = select(Convo)
     count = select(func.count()).select_from(Convo)
     if listing_id is not None:
         base = base.where(Convo.listing_id == listing_id)
         count = count.where(Convo.listing_id == listing_id)
+    if buyer_username is not None:
+        base = base.where(Convo.buyer_username == buyer_username)
+        count = count.where(Convo.buyer_username == buyer_username)
     total = session.scalar(count) or 0
     rows = session.exec(
         base.order_by(Convo.created_at.desc()).offset(offset).limit(limit)

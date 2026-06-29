@@ -8,24 +8,44 @@ from fastapi.responses import JSONResponse
 from sqlmodel import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .agent_brain import get_brain
 from .config import get_settings
 from .db import engine, init_db
 from .logging_config import configure_logging
-from .routers import health
+from .messaging import SmsJob, SmsWorker, sms_queue
+from .processing import process_inbound
+from .routers import convos, health, listings, sms
 from .seed import seed_demo_listing
 
 settings = get_settings()
 configure_logging()
 
 
+def _make_worker() -> SmsWorker:
+    """Wire the queue to the processing pipeline. The worker opens its own session
+    per job; the brain is resolved once here."""
+    brain = get_brain()
+
+    def handler(session: Session, job: SmsJob) -> None:
+        process_inbound(session, brain, job)
+
+    return SmsWorker(sms_queue, lambda: Session(engine), handler)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    worker: SmsWorker | None = None
     if settings.auto_create_tables:
         init_db()
         # Dev convenience: make the demo auction available from a cold start.
         with Session(engine) as session:
             seed_demo_listing(session)
+        # Start the background SMS worker (in prod this would be its own process).
+        worker = _make_worker()
+        worker.start()
     yield
+    if worker is not None:
+        worker.stop()
 
 
 def create_app() -> FastAPI:
@@ -63,6 +83,9 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(health.router)
+    app.include_router(sms.router)
+    app.include_router(listings.router)
+    app.include_router(convos.router)
     return app
 
 

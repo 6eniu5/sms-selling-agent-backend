@@ -51,6 +51,15 @@ class MessageKind(str, Enum):
     other = "other"
 
 
+class OfferOutcome(str, Enum):
+    """The agent's verdict on an offer. ``considered`` means valid (>= min price,
+    auction live) and parked as a pending bid until the auction closes;
+    ``rejected`` means invalid (below min, or the listing is no longer active)."""
+
+    considered = "considered"
+    rejected = "rejected"
+
+
 # --- Transition maps: status -> set of statuses it may move to -----------------
 
 LISTING_TRANSITIONS: dict[ListingStatus, set[ListingStatus]] = {
